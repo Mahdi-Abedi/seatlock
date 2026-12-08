@@ -1,0 +1,8 @@
+### Get event detail
+GET http://localhost:8081/api/v1/events/1
+
+### Get event seats
+GET http://localhost:8081/api/v1/events/1/seats
+
+### 404 example
+GET http://localhost:8081/api/v1/events/999
