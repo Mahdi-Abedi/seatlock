@@ -1,4 +1,7 @@
 # seatlock
+
+[![CI](https://github.com/Mahdi-Abedi/seatlock/actions/workflows/ci.yml/badge.svg)](https://github.com/Mahdi-Abedi/seatlock/actions/workflows/ci.yml)
+
 A distributed ticket-booking system demonstrating correct handling of  concurrency, idempotency, and failure in a microservices architecture.
 
 > Status: 🚧 In development (see `docs/` for design)
