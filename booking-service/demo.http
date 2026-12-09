@@ -1,0 +1,56 @@
+@host = http://localhost:8082
+@contentType = application/json
+
+### 1. Reserve a seat — expects 201 Created
+POST {{host}}/api/v1/bookings
+Content-Type: {{contentType}}
+
+{
+  "eventId": 1,
+  "seatId": 1,
+  "userId": "mahdi",
+  "idempotencyKey": "demo-key-001"
+}
+
+### 2. Same request again (idempotent replay) — expects 200 OK
+POST {{host}}/api/v1/bookings
+Content-Type: {{contentType}}
+
+{
+  "eventId": 1,
+  "seatId": 1,
+  "userId": "mahdi",
+  "idempotencyKey": "demo-key-001"
+}
+
+### 3. Same seat, different key — expects 409 Conflict
+POST {{host}}/api/v1/bookings
+Content-Type: {{contentType}}
+
+{
+  "eventId": 1,
+  "seatId": 1,
+  "userId": "other",
+  "idempotencyKey": "demo-key-002"
+}
+
+### 4. Missing idempotencyKey — expects 400 Bad Request
+POST {{host}}/api/v1/bookings
+Content-Type: {{contentType}}
+
+{
+  "eventId": 1,
+  "seatId": 2,
+  "userId": "mahdi"
+}
+
+### 5. Reserve a different seat — expects 201 Created
+POST {{host}}/api/v1/bookings
+Content-Type: {{contentType}}
+
+{
+  "eventId": 1,
+  "seatId": 3,
+  "userId": "mahdi",
+  "idempotencyKey": "demo-key-003"
+}
