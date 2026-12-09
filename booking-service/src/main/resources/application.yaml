@@ -4,6 +4,22 @@ server:
 spring:
   application:
     name: booking-service
+  datasource:
+    url: jdbc:postgresql://localhost:5434/booking
+    username: booking
+    password: booking
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  #    repair: true
 
 management:
   endpoints:
