@@ -31,7 +31,7 @@ public class BookingIntegrationTest {
 
     @Container
     @ServiceConnection
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.7-alpine");
 
     @Container
     static GenericContainer<?> redis = new GenericContainer<>("redis:8.10-alpine")
