@@ -25,4 +25,14 @@ public class BookingController {
                 .status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(result.booking());
     }
+
+    @PostMapping("/{id}/confirm")
+    public BookingResponse confirm(@PathVariable Long id) {
+        return service.confirm(id);
+    }
+
+    @PostMapping("/{id}/cancel")
+    public BookingResponse cancel(@PathVariable Long id) {
+        return service.cancel(id);
+    }
 }

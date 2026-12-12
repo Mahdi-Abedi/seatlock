@@ -15,6 +15,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
+import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -27,6 +28,7 @@ import java.util.concurrent.*;
 @SpringBootTest
 @Testcontainers
 @AutoConfigureMockMvc
+@Transactional
 public class BookingIntegrationTest {
 
     @Container
@@ -123,5 +125,53 @@ public class BookingIntegrationTest {
         pool.shutdown();
 
         Assertions.assertEquals(1, successes, "Exactly one reservation should succeed");
+    }
+
+    @Test
+    void confirm_transitionsToConfirmed() throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/bookings").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"eventId":1,"seatId":500,"userId":"u","idempotencyKey":"k-500"}
+                                """))
+                .andExpect(MockMvcResultMatchers.status().isCreated());
+
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/bookings/{id}/confirm", /* id */ 1L))
+                .andExpect(MockMvcResultMatchers.status().isOk())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.status").value("CONFIRMED"));
+    }
+
+    @Test
+    void confirm_isIdempotent() throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/bookings").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"eventId":1,"seatId":501,"userId":"u","idempotencyKey":"k-501"}
+                                """))
+                .andExpect(MockMvcResultMatchers.status().isCreated());
+
+        Long id = 2L;
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/bookings/{id}/confirm", id)).andExpect(MockMvcResultMatchers.status().isOk());
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/bookings/{id}/confirm", id)).andExpect(MockMvcResultMatchers.status().isOk());
+    }
+
+    @Test
+    void cancel_freesTheSeat() throws Exception {
+        // reserve seat 502
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/bookings").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"eventId":1,"seatId":502,"userId":"u","idempotencyKey":"k-502"}
+                                """))
+                .andExpect(MockMvcResultMatchers.status().isCreated());
+
+        // cancel it
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/bookings/{id}/cancel", 3L))
+                .andExpect(MockMvcResultMatchers.status().isOk())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.status").value("CANCELLED"));
+
+        // reserve the same seat again — should succeed now
+        mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/bookings").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"eventId":1,"seatId":502,"userId":"v","idempotencyKey":"k-502b"}
+                                """))
+                .andExpect(MockMvcResultMatchers.status().isCreated());
     }
 }

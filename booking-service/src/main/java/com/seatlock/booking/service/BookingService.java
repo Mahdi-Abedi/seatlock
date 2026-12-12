@@ -4,11 +4,14 @@ import com.seatlock.booking.dto.BookingResponse;
 import com.seatlock.booking.dto.ReserveBookingRequest;
 import com.seatlock.booking.entity.Booking;
 import com.seatlock.booking.entity.BookingStatus;
+import com.seatlock.booking.exception.BookingNotConfirmableException;
+import com.seatlock.booking.exception.BookingNotFoundException;
 import com.seatlock.booking.exception.SeatAlreadyBookedException;
 import com.seatlock.booking.repository.BookingRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
@@ -52,6 +55,7 @@ public class BookingService {
                 b.setIdempotencyKey(req.idempotencyKey());
                 b.setStatus(BookingStatus.PENDING_PAYMENT);
                 b.setExpiresAt(OffsetDateTime.now().plus(HOLD));
+                b.setLockToken(lockToken);
                 return repository.saveAndFlush(b);
             });
             keepLock = true;
@@ -67,6 +71,53 @@ public class BookingService {
             if (!keepLock) {
                 lockService.release(req.eventId(), req.seatId(), lockToken);
             }
+        }
+    }
+
+    @Transactional
+    public BookingResponse confirm(Long id) {
+        Booking b = repository.findById(id)
+                .orElseThrow(() -> new BookingNotFoundException(id));
+
+        // Idempotent: already confirmed → return current state.
+        if (b.getStatus() == BookingStatus.CONFIRMED) {
+            return toResponse(b);
+        }
+        if (b.getStatus() != BookingStatus.PENDING_PAYMENT) {
+            throw new BookingNotConfirmableException(id, b.getStatus());
+        }
+
+        b.setStatus(BookingStatus.CONFIRMED);
+        b.setConfirmedAt(OffsetDateTime.now());
+        repository.save(b);
+
+        releaseLock(b);
+        return toResponse(b);
+    }
+
+    @Transactional
+    public BookingResponse cancel(Long id) {
+        Booking b = repository.findById(id)
+                .orElseThrow(() -> new BookingNotFoundException(id));
+
+        // Idempotent: already cancelled → return current state.
+        if (b.getStatus() == BookingStatus.CANCELLED) {
+            return toResponse(b);
+        }
+        if (b.getStatus() != BookingStatus.PENDING_PAYMENT) {
+            throw new BookingNotConfirmableException(id, b.getStatus());
+        }
+
+        b.setStatus(BookingStatus.CANCELLED);
+        repository.save(b);
+
+        releaseLock(b);
+        return toResponse(b);
+    }
+
+    private void releaseLock(Booking b) {
+        if (b.getLockToken() != null) {
+            lockService.release(b.getEventId(), b.getSeatId(), b.getLockToken());
         }
     }
 

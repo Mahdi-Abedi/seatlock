@@ -22,4 +22,18 @@ public class GlobalExceptionHandler {
         pd.setTitle("Invalid request");
         return pd;
     }
+
+    @ExceptionHandler(BookingNotFoundException.class)
+    public ProblemDetail handleBookingNotFound(BookingNotFoundException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        pd.setTitle("Booking not found");
+        return pd;
+    }
+
+    @ExceptionHandler(BookingNotConfirmableException.class)
+    public ProblemDetail handleNotConfirmable(BookingNotConfirmableException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        pd.setTitle("Booking not confirmable");
+        return pd;
+    }
 }

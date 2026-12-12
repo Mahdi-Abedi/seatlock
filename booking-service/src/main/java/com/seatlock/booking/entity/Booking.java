@@ -38,4 +38,7 @@ public class Booking {
 
     @Column(name = "confirmed_at")
     private OffsetDateTime confirmedAt;
+
+    @Column(name = "lock_token", length = 100)
+    private String lockToken;
 }
